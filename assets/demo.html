@@ -1,0 +1,1721 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>原型需求气泡 · 直充详情页 Demo</title>
+<!--
+  本文件是「原型需求气泡（可编辑版）」的独立可运行示例。
+  页面默认只显示橙色编号气泡；点击气泡在右上角查看单条需求；
+  浮层内「编辑」需密码（默认 123456，改 PRB_DATA.password），随手改自动存 localStorage（刷新不丢）；编辑态底部「删除本条」可删除该标注；
+  右下角「＋新增」进入新增表单（含点选页面元素自动生成锚点选择器），保存即新增一条标注；
+  右下角「导出标注」为独立功能：一键把页面 + 全部最新标注存为新 HTML（时间戳命名，不覆盖历史）。
+  接入真实原型时：复制本文件 <style> 中 .prb-* 样式 + <script> 中 PRB 数据标记块
+  与 proto-req-bubbles 运行时，再按 references/bubble-spec.md 配置 scopes/anchors/getContext。
+-->
+<style>
+  /* ===== 演示原型自身样式（接入时可整体删除） ===== */
+  body{font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;background:#eef1f4;margin:0;padding:24px 12px;}
+  .page{max-width:860px;margin:0 auto;}
+  .page-tip{max-width:390px;margin:0 auto 12px;color:#8a959e;font-size:12px;line-height:1.6;}
+  .phone{max-width:390px;margin:0 auto;background:#fff;border-radius:16px;overflow:hidden;box-shadow:0 8px 40px rgba(20,40,60,.10);}
+  .navbar{display:flex;align-items:center;justify-content:center;height:44px;background:#fff;border-bottom:1px solid #f0f2f4;font-size:16px;font-weight:600;color:#222;}
+  .gallery{position:relative;height:200px;background:linear-gradient(135deg,#ffd9b8,#ffb98a);display:flex;align-items:center;justify-content:center;color:#a05e2b;font-size:14px;}
+  .gallery .dots{position:absolute;bottom:10px;display:flex;gap:5px;}
+  .gallery .dots i{width:6px;height:6px;border-radius:3px;background:rgba(160,94,43,.4);}
+  .gallery .dots i.on{background:#a05e2b;}
+  .goods-info{padding:14px 14px 6px;}
+  .price-line{color:#ff4d1c;font-size:22px;font-weight:700;}
+  .price-line small{font-size:12px;font-weight:400;color:#999;margin-left:8px;text-decoration:line-through;}
+  .goods-title{display:flex;align-items:flex-start;gap:8px;margin-top:8px;font-size:15px;line-height:1.5;color:#222;}
+  .goods-edit-btn{flex:none;margin-top:1px;padding:3px 10px;border:1px solid #dfe4e8;border-radius:5px;background:#fff;color:#66707a;font-size:12px;cursor:pointer;}
+  .goods-meta{display:flex;gap:14px;margin:10px 0 4px;color:#999;font-size:12px;}
+  .amount-list{padding:8px 14px 4px;}
+  .amount-list h4,.buy-notice h4{margin:8px 0 8px;font-size:13px;color:#333;}
+  .amount-cards{display:flex;gap:8px;}
+  .amount-card{flex:1;padding:10px 0;border:1.5px solid #eee;border-radius:8px;text-align:center;cursor:pointer;}
+  .amount-card .amt{font-size:16px;font-weight:700;color:#222;}
+  .amount-card .tag{margin-top:3px;font-size:11px;color:#ff7d26;}
+  .amount-card.sellout{border-color:#f3f4f6;background:#fafbfc;cursor:not-allowed;}
+  .amount-card.sellout .amt{color:#c3c9cf;}
+  .amount-card.sellout .tag{color:#c3c9cf;}
+  .buy-notice{padding:8px 14px;}
+  .buy-notice .body{color:#8a959e;font-size:12px;line-height:1.8;background:#f7f9fa;border-radius:8px;padding:10px 12px;}
+  .buy-bar{display:flex;align-items:center;justify-content:space-between;padding:10px 14px;border-top:1px solid #f0f2f4;}
+  .buy-bar .sum{color:#ff4d1c;font-size:15px;font-weight:700;}
+  .buy-btn{padding:10px 28px;border:none;border-radius:20px;background:#ff7d26;color:#fff;font-size:15px;font-weight:600;cursor:pointer;}
+  .confirm-overlay{position:absolute;inset:0;background:rgba(20,30,40,.45);display:flex;align-items:flex-end;z-index:50;}
+  .confirm-overlay[hidden]{display:none;}
+  .confirm-sheet{width:100%;background:#fff;border-radius:14px 14px 0 0;padding:16px 14px 20px;}
+  .confirm-sheet h3{margin:0 0 12px;font-size:16px;}
+  .confirm-row{display:flex;justify-content:space-between;padding:7px 0;font-size:13px;color:#555;border-bottom:1px dashed #f0f2f4;}
+  .confirm-submit{width:100%;margin-top:14px;padding:12px;border:none;border-radius:22px;background:#087c5f;color:#fff;font-size:15px;font-weight:600;cursor:pointer;}
+  .phone{position:relative;}
+
+      /* ===== 以下为 proto-req-bubbles 样式（接入时整体复制） ===== */
+  /* ProtoReqBubbles — 原型需求气泡（可编辑版）样式
+   * 前缀 prb-；气泡橙色 #ff7d26 / 选中绿 #087c5f（沿用原 skill 视觉基线） */
+
+  :root {
+    --prb-accent: #ff7d26;
+    --prb-active: #087c5f;
+    --prb-ink: #17231f;
+    --prb-muted: #52625c;
+    --prb-line: #dce6e1;
+    --prb-soft: #f5fbf8;
+    --prb-danger: #d24338;
+    --prb-panel-width: 400px;
+    --prb-bubble-z: 2000;
+    --prb-panel-z: 2001;
+    --prb-pw-z: 2002;
+    --prb-toast-z: 2003;
+  }
+
+  .prb-prototype { position: relative; }
+
+  /* ---------- 气泡层 ---------- */
+
+  .prb-bubbles {
+    position: fixed;
+    inset: 0;
+    z-index: var(--prb-bubble-z);
+    pointer-events: none;
+  }
+
+  .prb-bubble {
+    position: fixed;
+    width: 28px;
+    height: 28px;
+    padding: 0;
+    border: 2px solid #fff;
+    border-radius: 50%;
+    background: var(--prb-accent);
+    color: #fff;
+    display: grid;
+    place-items: center;
+    font: 900 11px/1 system-ui, sans-serif;
+    cursor: pointer;
+    pointer-events: auto;
+    transition: transform 180ms ease, background 180ms ease;
+  }
+
+  .prb-bubble:hover,
+  .prb-bubble.active {
+    transform: scale(1.12);
+    background: var(--prb-active);
+  }
+
+  .prb-bubble:focus-visible,
+  .prb-panel-close:focus-visible {
+    outline: 3px solid rgba(8, 124, 95, .28);
+    outline-offset: 2px;
+  }
+
+  /* ---------- 单条备注浮层 ---------- */
+
+  .prb-panel {
+    position: fixed;
+    top: 84px;
+    right: 52px;
+    z-index: var(--prb-panel-z);
+    width: min(var(--prb-panel-width), calc(100vw - 60px));
+    max-height: calc(100vh - 108px);
+    overflow: auto;
+    display: flex;
+    flex-direction: column;
+    border: 1px solid var(--prb-line);
+    border-radius: 8px;
+    background: #fff;
+    color: var(--prb-ink);
+    box-shadow: 0 14px 36px rgba(26, 58, 47, .18);
+  }
+
+  .prb-panel[hidden] { display: none; }
+
+  .prb-panel-head {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    padding: 15px 50px 13px 16px;
+    border-bottom: 1px solid var(--prb-line);
+    background: var(--prb-soft);
+  }
+
+  .prb-panel-kicker {
+    display: block;
+    color: var(--prb-active);
+    font-size: 10px;
+    font-weight: 800;
+  }
+
+  .prb-panel-title {
+    margin: 5px 0 0;
+    font-size: 16px;
+    line-height: 1.45;
+  }
+
+  .prb-panel-number {
+    display: inline-grid;
+    place-items: center;
+    width: 24px;
+    height: 24px;
+    margin-right: 8px;
+    border-radius: 50%;
+    background: var(--prb-accent);
+    color: #fff;
+    font-size: 11px;
+    vertical-align: 1px;
+  }
+
+  .prb-panel-number-edit { background: var(--prb-active); }
+
+  .prb-panel-close {
+    position: absolute;
+    top: 12px;
+    right: 12px;
+    width: 32px;
+    height: 32px;
+    padding: 0;
+    border: 0;
+    border-radius: 5px;
+    background: #e8f2ee;
+    color: #36564b;
+    font-size: 21px;
+    cursor: pointer;
+  }
+
+  .prb-panel-body {
+    padding: 15px 16px 17px;
+    overflow: auto;
+  }
+
+  .prb-note-id {
+    margin-bottom: 6px;
+    color: #8ba39a;
+    font-size: 11px;
+    font-family: ui-monospace, Consolas, monospace;
+  }
+
+  .prb-summary {
+    margin: 0;
+    color: var(--prb-muted);
+    font-size: 13px;
+    line-height: 1.7;
+  }
+
+  .prb-section {
+    margin-top: 14px;
+    padding-top: 12px;
+    border-top: 1px dashed var(--prb-line);
+  }
+
+  .prb-section h4 {
+    margin: 0 0 6px;
+    color: var(--prb-active);
+    font-size: 12px;
+  }
+
+  .prb-section ul {
+    margin: 0;
+    padding-left: 18px;
+    color: #4f5f59;
+    font-size: 12px;
+    line-height: 1.7;
+  }
+
+  /* ---------- 浮层底部操作栏 ---------- */
+
+  .prb-panel-foot {
+    position: sticky;
+    bottom: 0;
+    display: flex;
+    gap: 8px;
+    padding: 10px 16px;
+    border-top: 1px solid var(--prb-line);
+    background: #fff;
+  }
+
+  .prb-btn {
+    flex: 1;
+    min-width: 72px;
+    padding: 9px 12px;
+    border: 1px solid transparent;
+    border-radius: 6px;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  .prb-btn-primary { background: var(--prb-active); color: #fff; }
+  .prb-btn-primary:hover { background: #06684f; }
+  .prb-btn-line { background: #fff; border-color: var(--prb-line); color: var(--prb-muted); }
+  .prb-btn-line:hover { border-color: var(--prb-active); color: var(--prb-active); }
+  .prb-btn-ghost { background: #f2f3f5; color: #666; }
+  .prb-btn-ghost:hover { background: #e8eaee; }
+  .prb-btn-danger { background: #fff; border-color: var(--prb-danger); color: var(--prb-danger); }
+  .prb-btn-danger:hover { background: var(--prb-danger); color: #fff; }
+
+  .prb-btn:focus-visible {
+    outline: 3px solid rgba(8, 124, 95, .28);
+    outline-offset: 2px;
+  }
+
+  /* ---------- 独立导出按钮（与编辑解耦） ---------- */
+
+  .prb-fab {
+    position: fixed;
+    right: 20px;
+    bottom: 20px;
+    z-index: var(--prb-bubble-z);
+    padding: 11px 20px;
+    border: 0;
+    border-radius: 22px;
+    background: var(--prb-active);
+    color: #fff;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    box-shadow: 0 6px 18px rgba(8, 124, 95, .35);
+  }
+
+  .prb-fab:hover { background: #06684f; }
+
+  .prb-fab:focus-visible {
+    outline: 3px solid rgba(8, 124, 95, .28);
+    outline-offset: 2px;
+  }
+
+  .prb-fab-add {
+    bottom: 72px;
+    background: var(--prb-accent);
+    box-shadow: 0 6px 18px rgba(255, 125, 38, .35);
+  }
+
+  .prb-fab-add:hover { background: #e96a14; }
+
+  /* ---------- 编辑表单 ---------- */
+
+  .prb-edit-body { display: flex; flex-direction: column; gap: 4px; }
+
+  .prb-field-label {
+    margin-top: 8px;
+    color: var(--prb-active);
+    font-size: 12px;
+    font-weight: 600;
+  }
+
+  .prb-field-input,
+  .prb-field-area {
+    width: 100%;
+    box-sizing: border-box;
+    margin-top: 4px;
+    padding: 9px 10px;
+    border: 1px solid var(--prb-line);
+    border-radius: 6px;
+    font-size: 13px;
+    line-height: 1.6;
+    color: var(--prb-ink);
+    background: #fff;
+    font-family: inherit;
+  }
+
+  .prb-field-input:focus,
+  .prb-field-area:focus {
+    outline: none;
+    border-color: var(--prb-active);
+  }
+
+  .prb-field-input[readonly] {
+    background: #f4f7f6;
+    color: #8ba39a;
+  }
+
+  .prb-field-area { resize: vertical; }
+
+  /* ---------- 选锚点模式（新增标注） ---------- */
+
+  .prb-picking .prb-bubbles,
+  .prb-picking .prb-panel,
+  .prb-picking .prb-fab,
+  .prb-picking .prb-fab-add { pointer-events: none; }
+
+  .prb-pick-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 99999;
+    pointer-events: none;
+    background: rgba(8, 124, 95, .08);
+  }
+
+  .prb-pick-tip {
+    position: fixed;
+    top: 16px;
+    left: 50%;
+    transform: translateX(-50%);
+    padding: 8px 16px;
+    border-radius: 20px;
+    background: var(--prb-active);
+    color: #fff;
+    font-size: 13px;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, .2);
+  }
+
+  .prb-pick-hover {
+    outline: 2px solid var(--prb-accent) !important;
+    outline-offset: 2px;
+    cursor: crosshair;
+  }
+
+  .prb-anchor-row { display: flex; gap: 8px; margin-top: 4px; }
+  .prb-anchor-row .prb-field-input { flex: 1; }
+  .prb-anchor-row .prb-btn { flex: 0 0 auto; min-width: 72px; }
+
+  .prb-anchor-status { margin-top: 6px; font-size: 12px; }
+  .prb-anchor-status.ok { color: var(--prb-active); }
+  .prb-anchor-status.bad { color: var(--prb-danger); }
+  .prb-anchor-status.warn { color: var(--prb-muted); }
+
+  /* ---------- 密码弹窗 ---------- */
+
+  .prb-pwmask {
+    position: fixed;
+    inset: 0;
+    z-index: var(--prb-pw-z);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(23, 35, 31, .45);
+  }
+
+  .prb-pwmask[hidden] { display: none; }
+
+  .prb-pwbox {
+    width: 300px;
+    max-width: 86vw;
+    padding: 22px 20px;
+    border-radius: 12px;
+    background: #fff;
+  }
+
+  .prb-pwbox h3 {
+    margin: 0 0 6px;
+    font-size: 17px;
+    text-align: center;
+  }
+
+  .prb-pwtip {
+    margin: 0 0 16px;
+    color: #999;
+    font-size: 12px;
+    text-align: center;
+  }
+
+  .prb-pwbox input {
+    width: 100%;
+    box-sizing: border-box;
+    padding: 12px;
+    border: 1.5px solid #eee;
+    border-radius: 8px;
+    font-size: 15px;
+    outline: none;
+  }
+
+  .prb-pwbox input:focus { border-color: var(--prb-active); }
+
+  .prb-pwerr {
+    min-height: 16px;
+    margin-top: 8px;
+    color: var(--prb-danger);
+    font-size: 12px;
+    text-align: center;
+  }
+
+  .prb-pwbtns {
+    display: flex;
+    gap: 10px;
+    margin-top: 14px;
+  }
+
+  /* ---------- toast ---------- */
+
+  .prb-toast {
+    position: fixed;
+    top: 50%;
+    left: 50%;
+    z-index: var(--prb-toast-z);
+    transform: translate(-50%, -50%);
+    padding: 12px 20px;
+    border-radius: 10px;
+    background: rgba(23, 35, 31, .85);
+    color: #fff;
+    font-size: 14px;
+    opacity: 0;
+    transition: opacity .2s;
+    pointer-events: none;
+  }
+
+  .prb-toast.show { opacity: 1; }
+
+  /* ---------- 响应式与动效偏好 ---------- */
+
+  @media (max-width: 720px) {
+    .prb-panel {
+      top: 72px;
+      right: 16px;
+      width: min(var(--prb-panel-width), calc(100vw - 60px));
+      max-height: calc(100vh - 88px);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .prb-bubble { transition: none; }
+  }
+
+</style>
+</head>
+<body>
+<div class="page">
+  <p class="page-tip">演示页：点击橙色气泡查看需求备注；浮层内「编辑」需密码（123456），也可「删除本条」；右下角「＋新增」可新增标注（含选锚点交互），「导出标注」一键导出页面+最新标注；点「立即购买」演示弹层作用域切换。</p>
+
+  <!-- ===== 演示原型：直充商品详情页（接入时换成真实原型） ===== -->
+  <div class="phone" id="prb-app">
+    <div class="navbar">话费直充</div>
+
+    <div class="gallery">
+      商品主图轮播（1/4）
+      <div class="dots"><i class="on"></i><i></i><i></i><i></i></div>
+    </div>
+
+    <div class="goods-info">
+      <div class="price-line" id="priceLine">¥98.50 <small>面额价 ¥100</small></div>
+      <div class="goods-title">中国联通话费直充 · 全国三网快速到账
+        <button class="goods-edit-btn" id="editBtn" type="button">编辑</button>
+      </div>
+      <div class="goods-meta"><span>销量 2.3万</span><span>72小时内到账</span><span>不支持退款</span></div>
+    </div>
+
+    <div class="amount-list">
+      <h4>选择充值面额</h4>
+      <div class="amount-cards">
+        <div class="amount-card"><div class="amt">100元</div><div class="tag">省1.5%</div></div>
+        <div class="amount-card"><div class="amt">200元</div><div class="tag">省1.5%</div></div>
+        <div class="amount-card sellout"><div class="amt">500元</div><div class="tag">已售罄</div></div>
+      </div>
+    </div>
+
+    <div class="buy-notice">
+      <h4>购买须知</h4>
+      <div class="body">1. 直充商品下单后不支持退款；2. 充值号码错误造成的损失由用户承担；3. 到账时间以运营商为准，高峰期可能延迟。</div>
+    </div>
+
+    <div class="buy-bar">
+      <div class="sum">合计 <span id="sumLine">¥98.50</span></div>
+      <button class="buy-btn" id="buyBtn" type="button">立即购买</button>
+    </div>
+
+    <!-- 确认订单弹层（演示 overlay 作用域） -->
+    <div class="confirm-overlay" id="confirmOverlay" hidden>
+      <div class="confirm-sheet">
+        <h3>确认订单</h3>
+        <div class="confirm-row"><span>充值号码</span><span>186****6688</span></div>
+        <div class="confirm-row"><span>充值面额</span><span>100元</span></div>
+        <div class="confirm-row"><span>实付金额</span><span>¥98.50</span></div>
+        <button class="confirm-submit" id="confirmSubmit" type="button">确认支付</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+/*PRB*/
+var PRB_DATA = {
+  "password": "123456",
+  "panelTitle": "直充详情页需求备注",
+  "notes": [
+    { "id": "REQ-001", "title": "主图规范与懒加载", "summary": "首屏仅加载第一张主图，其余滑动时按需加载。", "rules": ["轮播支持手势滑动与指示点点击。", "图片加载失败展示占位图并上报埋点。"] },
+    { "id": "REQ-002", "title": "编辑入口权限控制", "summary": "编辑功能仅对配置了编辑权限的账号可见。", "rules": ["无权限账号不渲染编辑按钮，而非仅置灰。", "越权请求由服务端二次校验并返回统一错误码。"] },
+    { "id": "REQ-003", "title": "面额选择与库存联动", "summary": "选定面额后实时校验库存并刷新可售状态。", "rules": ["库存为 0 的面额置灰且不可选中。", "切换面额时清空已选优惠并重算到手价。"] },
+    { "id": "REQ-004", "title": "到手价计算规则", "summary": "到手价 = 面额 × (1 - 折扣率)，四舍五入保留两位。", "rules": ["折扣率来源于营销系统，实时拉取。", "到手价变更时顶部价格与合计栏同步刷新。"] },
+    { "id": "REQ-005", "title": "购买须知默认折叠", "summary": "购买须知默认展示前三条，点击可展开全部。", "rules": ["展开状态不跨页面记忆，刷新后回到折叠态。", "下单前必须完整展示退款限制条款。"] },
+    { "id": "REQ-006", "title": "提交防重与二次确认", "summary": "确认支付按钮需防连击，提交中置灰并显示loading。", "rules": ["支付请求超时 15s 自动解锁并提示重试。", "同一订单号重复提交由服务端幂等拦截。"] }
+  ],
+  "scopes": {
+    "pages": { "detail": ["REQ-001", "REQ-002", "REQ-003", "REQ-004", "REQ-005"] },
+    "overlays": { "confirm": ["REQ-006"] }
+  },
+  "anchors": {
+    "pages": { "detail": { "REQ-001": ".gallery", "REQ-002": "#editBtn", "REQ-003": ".amount-list", "REQ-004": "#priceLine", "REQ-005": ".buy-notice" } },
+    "overlays": { "confirm": { "REQ-006": "#confirmSubmit" } }
+  },
+  "overlayMode": "replace"
+};
+/*END*/
+</script>
+
+<script>
+/* ===== proto-req-bubbles 运行时（内联以保证导出文件可独立打开；接入时从 assets/proto-req-bubbles.js 复制） ===== */
+(function (global) {
+  "use strict";
+
+  /* ============================================================
+   * ProtoReqBubbles — 原型需求气泡（可编辑版）
+   * 气泡定位 + 单条浮层引擎来自 annotate-html-requirements 思路；
+   * 密码保护编辑 / localStorage 持久化 / 导出写回 来自 dev-notes-card 思路。
+   * 前缀 prb-；所有动态挂载节点带 data-prb-owned，导出序列化时剥离。
+   * ============================================================ */
+
+  function resolveElement(value) {
+    if (typeof value === "string") return document.querySelector(value);
+    return value || null;
+  }
+
+  function unique(values) {
+    return values.filter(function (value, index) {
+      return value && values.indexOf(value) === index;
+    });
+  }
+
+  function clamp(value, min, max) {
+    return Math.max(min, Math.min(max, value));
+  }
+
+  function contextKey(context) {
+    return JSON.stringify({
+      page: context.page || "default",
+      overlay: context.overlay || "",
+      states: context.states.slice().sort()
+    });
+  }
+
+  function createElement(tagName, className, textContent) {
+    var element = document.createElement(tagName);
+    if (className) element.className = className;
+    if (textContent != null) element.textContent = textContent;
+    return element;
+  }
+
+  function deepCopyNotes(notes) {
+    return (notes || []).map(function (note) {
+      return {
+        id: note.id,
+        title: note.title,
+        summary: note.summary || "",
+        rules: Array.isArray(note.rules) ? note.rules.slice() : []
+      };
+    });
+  }
+
+  function storageKeyFor() {
+    var file = (location.pathname.split("/").pop() || "page").replace(/\.html?$/i, "") || "page";
+    return "prb_v1::" + file;
+  }
+
+  function loadStoredNotes(fallback) {
+    try {
+      var raw = global.localStorage.getItem(storageKeyFor());
+      if (!raw) return deepCopyNotes(fallback);
+      var parsed = JSON.parse(raw);
+      if (Array.isArray(parsed) && parsed.length) return parsed;
+    } catch (error) { /* 损坏的存储直接回退 */ }
+    return deepCopyNotes(fallback);
+  }
+
+  function mount(options) {
+    options = options || {};
+    var embedded = global.PRB_DATA && Array.isArray(global.PRB_DATA.notes)
+      ? global.PRB_DATA
+      : {};
+
+    var root = resolveElement(options.root);
+    var anchorRoot = resolveElement(options.anchorRoot) || document;
+    if (!root) throw new Error("ProtoReqBubbles.mount requires a root element.");
+    if (document.querySelector("[data-prb-owned='layer']")) {
+      throw new Error("ProtoReqBubbles is already mounted.");
+    }
+
+    var pristineNotes = deepCopyNotes(embedded.notes || options.notes || []);
+    var notes = loadStoredNotes(options.notes || embedded.notes || []);
+    var scopes = options.scopes || embedded.scopes || {};
+    var anchors = options.anchors || embedded.anchors || {};
+    var password = options.password || embedded.password || "123456";
+    var panelTitle = options.panelTitle || embedded.panelTitle || "需求备注";
+    var getContext = typeof options.getContext === "function"
+      ? options.getContext
+      : function () { return { page: "default", states: [] }; };
+    var overlayMode = (options.overlayMode || embedded.overlayMode) === "append" ? "append" : "replace";
+
+    var noteMap = new Map();
+    notes.forEach(function (note) {
+      if (!note || !note.id || !note.title) {
+        throw new Error("Every requirement note needs id and title fields.");
+      }
+      if (noteMap.has(note.id)) throw new Error("Duplicate requirement id: " + note.id);
+      noteMap.set(note.id, note);
+    });
+
+    root.classList.add("prb-prototype");
+
+    /* ---------- 动态节点：全部 data-prb-owned，导出时剥离 ---------- */
+    var layer = createElement("div", "prb-bubbles");
+    layer.setAttribute("aria-label", "原型需求气泡编号");
+    layer.setAttribute("data-prb-owned", "layer");
+
+    var panel = createElement("aside", "prb-panel");
+    panel.hidden = true;
+    panel.setAttribute("aria-label", panelTitle);
+    panel.setAttribute("aria-live", "polite");
+    panel.setAttribute("data-prb-owned", "panel");
+
+    var pwmask = createElement("div", "prb-pwmask");
+    pwmask.setAttribute("data-prb-owned", "pwmask");
+    pwmask.hidden = true;
+    var pwbox = createElement("div", "prb-pwbox");
+    pwbox.appendChild(createElement("h3", "", "编辑验证"));
+    pwbox.appendChild(createElement("p", "prb-pwtip", "请输入编辑密码以修改本条需求"));
+    var pwinput = createElement("input");
+    pwinput.type = "password";
+    pwinput.placeholder = "请输入编辑密码";
+    pwinput.maxLength = 20;
+    pwinput.setAttribute("aria-label", "编辑密码");
+    var pwerr = createElement("div", "prb-pwerr");
+    pwerr.setAttribute("role", "alert");
+    var pwbtns = createElement("div", "prb-pwbtns");
+    var pwok = createElement("button", "prb-btn prb-btn-primary", "确认");
+    pwok.type = "button";
+    var pwcancel = createElement("button", "prb-btn prb-btn-line", "取消");
+    pwcancel.type = "button";
+    pwbtns.appendChild(pwok);
+    pwbtns.appendChild(pwcancel);
+    pwbox.appendChild(pwinput);
+    pwbox.appendChild(pwerr);
+    pwbox.appendChild(pwbtns);
+    pwmask.appendChild(pwbox);
+
+    var toast = createElement("div", "prb-toast");
+    toast.setAttribute("data-prb-owned", "toast");
+    toast.setAttribute("role", "status");
+
+    /* 独立导出按钮：与编辑解耦，随手改标注（自动存本地），需要交付时一键导出页面+全部最新标注 */
+    var fab = createElement("button", "prb-fab", "导出标注");
+    fab.type = "button";
+    fab.setAttribute("data-prb-owned", "fab");
+    fab.setAttribute("aria-label", "导出页面与最新需求标注到 HTML 文件");
+
+    /* 新增标注按钮：进入新增表单（含选锚点交互） */
+    var fabAdd = createElement("button", "prb-fab prb-fab-add", "＋ 新增");
+    fabAdd.type = "button";
+    fabAdd.setAttribute("data-prb-owned", "fab-add");
+    fabAdd.setAttribute("aria-label", "新增一条需求标注");
+
+    document.body.appendChild(layer);
+    document.body.appendChild(panel);
+    document.body.appendChild(pwmask);
+    document.body.appendChild(toast);
+    document.body.appendChild(fab);
+    document.body.appendChild(fabAdd);
+
+    var state = {
+      activeId: null,
+      contextKey: null,
+      entries: [],
+      bubbles: new Map(),
+      lastTriggerId: null,
+      frame: null,
+      editing: false,
+      dirty: false,
+      adding: false
+    };
+
+    /* 选锚点模式状态 */
+    var picking = false;
+    var pickOverlay = null;
+    var lastHover = null;
+
+    /* ---------- 上下文解析（scopes / anchors） ---------- */
+
+    function currentContext() {
+      var context = getContext() || {};
+      context.page = context.page || "default";
+      context.states = Array.isArray(context.states) ? context.states : [];
+      return context;
+    }
+
+    function idsForContext(context) {
+      var globalIds = Array.isArray(scopes.global) ? scopes.global : [];
+      var pageIds = scopes.pages && Array.isArray(scopes.pages[context.page])
+        ? scopes.pages[context.page]
+        : [];
+      var overlayIds = context.overlay && scopes.overlays && Array.isArray(scopes.overlays[context.overlay])
+        ? scopes.overlays[context.overlay]
+        : [];
+      var baseIds = context.overlay && overlayMode === "replace"
+        ? overlayIds
+        : pageIds.concat(overlayIds);
+      var stateIds = [];
+
+      context.states.forEach(function (stateName) {
+        if (scopes.states && Array.isArray(scopes.states[stateName])) {
+          stateIds = stateIds.concat(scopes.states[stateName]);
+        }
+      });
+
+      return unique(globalIds.concat(baseIds, stateIds));
+    }
+
+    function anchorMapForContext(context) {
+      var pageRoot = anchors.pages || anchors;
+      var pageMap = pageRoot[context.page] || {};
+      var overlayMap = context.overlay && anchors.overlays
+        ? anchors.overlays[context.overlay] || {}
+        : {};
+      var result = {};
+
+      if (!(context.overlay && overlayMode === "replace")) Object.assign(result, pageMap);
+      Object.assign(result, overlayMap);
+      context.states.forEach(function (stateName) {
+        if (anchors.states && anchors.states[stateName]) {
+          Object.assign(result, anchors.states[stateName]);
+        }
+      });
+
+      return result;
+    }
+
+    function resolveEntries(context) {
+      var anchorMap = anchorMapForContext(context);
+      return idsForContext(context).map(function (id, scopeIndex) {
+        var note = noteMap.get(id);
+        var selector = anchorMap[id];
+        var target = selector ? anchorRoot.querySelector(selector) : null;
+
+        if (!note) {
+          console.warn("[prb] Unknown requirement id:", id);
+          return null;
+        }
+        if (!target) {
+          console.warn("[prb] Anchor not found, shown at corner:", id, selector || "(unanchored)");
+          return {
+            id: id,
+            note: note,
+            target: null,
+            noAnchor: true,
+            scopeIndex: scopeIndex,
+            top: 0
+          };
+        }
+
+        return {
+          id: id,
+          note: note,
+          target: target,
+          scopeIndex: scopeIndex,
+          top: target.getBoundingClientRect().top
+        };
+      }).filter(Boolean).sort(function (left, right) {
+        return left.top - right.top || left.scopeIndex - right.scopeIndex;
+      });
+    }
+
+    /* ---------- 气泡渲染与定位 ---------- */
+
+    function syncBubbleState() {
+      state.bubbles.forEach(function (bubble, id) {
+        var active = id === state.activeId;
+        bubble.classList.toggle("active", active);
+        bubble.setAttribute("aria-pressed", String(active));
+      });
+    }
+
+    function renderBubbles() {
+      layer.replaceChildren();
+      state.bubbles.clear();
+
+      state.entries.forEach(function (entry, index) {
+        var bubble = createElement("button", "prb-bubble", String(index + 1));
+        bubble.type = "button";
+        bubble.setAttribute("data-prb-id", entry.id);
+        bubble.setAttribute("aria-label", "查看需求 " + (index + 1) + "：" + entry.note.title);
+        bubble.setAttribute("aria-pressed", "false");
+        layer.appendChild(bubble);
+        state.bubbles.set(entry.id, bubble);
+      });
+
+      syncBubbleState();
+    }
+
+    function rectanglesOverlap(left, right) {
+      return left.left < right.right && left.right > right.left &&
+        left.top < right.bottom && left.bottom > right.top;
+    }
+
+    function positionBubbles() {
+      var previousBottom = -Infinity;
+      var panelRect = panel.hidden ? null : panel.getBoundingClientRect();
+      var noAnchorIndex = 0;
+
+      state.entries.forEach(function (entry, index) {
+        var bubble = state.bubbles.get(entry.id);
+        if (!bubble) return;
+
+        /* 无锚点（未锚定 / 锚点缺失）：固定堆叠在页面左上角 */
+        if (!entry.target) {
+          bubble.hidden = false;
+          bubble.style.top = Math.round(6 + noAnchorIndex * 32) + "px";
+          bubble.style.left = "6px";
+          noAnchorIndex += 1;
+          return;
+        }
+
+        var rect = entry.target.getBoundingClientRect();
+        var outsideViewport = rect.bottom < 0 || rect.top > window.innerHeight ||
+          rect.right < 0 || rect.left > window.innerWidth;
+        bubble.hidden = outsideViewport;
+        if (outsideViewport) return;
+
+        var wantedTop = rect.top + Math.min(18, Math.max(0, rect.height / 2)) - 14;
+        var top = clamp(wantedTop, 4, window.innerHeight - 32);
+        top = Math.max(top, previousBottom + 4);
+        top = clamp(top, 4, window.innerHeight - 32);
+        var left = clamp(rect.right - 20 - (index % 2) * 32, 4, window.innerWidth - 32);
+
+        bubble.style.top = Math.round(top) + "px";
+        bubble.style.left = Math.round(left) + "px";
+        previousBottom = top + 28;
+
+        if (panelRect && rectanglesOverlap(bubble.getBoundingClientRect(), panelRect)) {
+          bubble.style.left = Math.round(clamp(panelRect.left - 36, 4, window.innerWidth - 32)) + "px";
+        }
+      });
+    }
+
+    /* ---------- 浮层：查看态 ---------- */
+
+    function panelIndex(entry) {
+      return state.entries.indexOf(entry) + 1;
+    }
+
+    function renderPanel(entry) {
+      panel.replaceChildren();
+
+      var header = createElement("header", "prb-panel-head");
+      var headingWrap = createElement("div", "prb-panel-heading");
+      var kicker = createElement("span", "prb-panel-kicker", "REQUIREMENTS · " + panelTitle);
+      var title = createElement("h2", "prb-panel-title");
+      var number = createElement("span", "prb-panel-number", String(panelIndex(entry)));
+      var titleText = createElement("span", "", entry.note.title);
+      var close = createElement("button", "prb-panel-close", "×");
+
+      title.appendChild(number);
+      title.appendChild(titleText);
+      headingWrap.appendChild(kicker);
+      headingWrap.appendChild(title);
+      close.type = "button";
+      close.setAttribute("data-prb-action", "close");
+      close.setAttribute("aria-label", "关闭需求备注");
+      header.appendChild(headingWrap);
+      header.appendChild(close);
+
+      var body = createElement("div", "prb-panel-body");
+      var idLine = createElement("div", "prb-note-id", entry.note.id);
+      body.appendChild(idLine);
+      body.appendChild(createElement("p", "prb-summary", entry.note.summary));
+
+      var rules = Array.isArray(entry.note.rules) ? entry.note.rules : [];
+      if (rules.length) {
+        var section = createElement("section", "prb-section");
+        var list = createElement("ul");
+        section.appendChild(createElement("h4", "", "详细规则"));
+        rules.forEach(function (rule) {
+          list.appendChild(createElement("li", "", rule));
+        });
+        section.appendChild(list);
+        body.appendChild(section);
+      }
+
+      var foot = createElement("footer", "prb-panel-foot");
+      var editBtn = createElement("button", "prb-btn prb-btn-primary", "编辑");
+      editBtn.type = "button";
+      editBtn.setAttribute("data-prb-action", "edit");
+      foot.appendChild(editBtn);
+
+      panel.appendChild(header);
+      panel.appendChild(body);
+      panel.appendChild(foot);
+      panel.hidden = false;
+    }
+
+    /* ---------- 浮层：编辑态 ---------- */
+
+    function renderEditForm(entry) {
+      panel.replaceChildren();
+
+      var header = createElement("header", "prb-panel-head");
+      var headingWrap = createElement("div", "prb-panel-heading");
+      var kicker = createElement("span", "prb-panel-kicker", "EDITING · " + panelTitle);
+      var title = createElement("h2", "prb-panel-title");
+      var number = createElement("span", "prb-panel-number prb-panel-number-edit", String(panelIndex(entry)));
+      var titleText = createElement("span", "", "编辑需求");
+      var close = createElement("button", "prb-panel-close", "×");
+
+      title.appendChild(number);
+      title.appendChild(titleText);
+      headingWrap.appendChild(kicker);
+      headingWrap.appendChild(title);
+      close.type = "button";
+      close.setAttribute("data-prb-action", "close");
+      close.setAttribute("aria-label", "关闭需求备注");
+      header.appendChild(headingWrap);
+      header.appendChild(close);
+
+      var body = createElement("div", "prb-panel-body prb-edit-body");
+
+      body.appendChild(createElement("label", "prb-field-label", "需求 ID（不可修改）"));
+      var idInput = createElement("input", "prb-field-input");
+      idInput.value = entry.note.id;
+      idInput.readOnly = true;
+      body.appendChild(idInput);
+
+      body.appendChild(createElement("label", "prb-field-label", "标题"));
+      var titleInput = createElement("input", "prb-field-input");
+      titleInput.value = entry.note.title;
+      titleInput.id = "prb-edit-title";
+      body.appendChild(titleInput);
+
+      body.appendChild(createElement("label", "prb-field-label", "摘要（一句话说明用户可见行为）"));
+      var summaryArea = createElement("textarea", "prb-field-area");
+      summaryArea.value = entry.note.summary || "";
+      summaryArea.id = "prb-edit-summary";
+      summaryArea.rows = 3;
+      body.appendChild(summaryArea);
+
+      body.appendChild(createElement("label", "prb-field-label", "详细规则（每行一条）"));
+      var rulesArea = createElement("textarea", "prb-field-area");
+      rulesArea.value = (entry.note.rules || []).join("\n");
+      rulesArea.id = "prb-edit-rules";
+      rulesArea.rows = 6;
+      body.appendChild(rulesArea);
+
+      var foot = createElement("footer", "prb-panel-foot");
+      var saveBtn = createElement("button", "prb-btn prb-btn-primary", "保存");
+      saveBtn.type = "button";
+      saveBtn.setAttribute("data-prb-action", "save");
+      var cancelBtn = createElement("button", "prb-btn prb-btn-line", "取消");
+      cancelBtn.type = "button";
+      cancelBtn.setAttribute("data-prb-action", "cancel");
+      var resetBtn = createElement("button", "prb-btn prb-btn-ghost", "恢复默认");
+      resetBtn.type = "button";
+      resetBtn.setAttribute("data-prb-action", "reset");
+      var delBtn = createElement("button", "prb-btn prb-btn-danger", "删除本条");
+      delBtn.type = "button";
+      delBtn.setAttribute("data-prb-action", "delete");
+      foot.appendChild(saveBtn);
+      foot.appendChild(cancelBtn);
+      foot.appendChild(resetBtn);
+      foot.appendChild(delBtn);
+
+      panel.appendChild(header);
+      panel.appendChild(body);
+      panel.appendChild(foot);
+      panel.hidden = false;
+
+      state.dirty = false;
+      function markDirty() { state.dirty = true; }
+      [titleInput, summaryArea, rulesArea].forEach(function (field) {
+        field.addEventListener("input", markDirty);
+      });
+      setTimeout(function () { titleInput.focus(); }, 0);
+    }
+
+    /* ---------- 编辑流程（密码 → 表单 → 保存） ---------- */
+
+    function currentEntry() {
+      return state.entries.find(function (item) { return item.id === state.activeId; }) || null;
+    }
+
+    function openPasswordModal() {
+      pwerr.textContent = "";
+      pwinput.value = "";
+      pwmask.hidden = false;
+      pwinput.focus();
+    }
+
+    function closePasswordModal() {
+      pwmask.hidden = true;
+    }
+
+    function confirmPassword() {
+      if (pwinput.value === password) {
+        closePasswordModal();
+        var entry = currentEntry();
+        if (entry) {
+          state.editing = true;
+          renderEditForm(entry);
+        }
+      } else {
+        pwerr.textContent = "密码错误，请联系产品经理";
+        pwinput.value = "";
+        pwinput.focus();
+      }
+    }
+
+    function saveEdit() {
+      var entry = currentEntry();
+      if (!entry) return;
+
+      var titleInput = document.getElementById("prb-edit-title");
+      var summaryArea = document.getElementById("prb-edit-summary");
+      var rulesArea = document.getElementById("prb-edit-rules");
+      var title = (titleInput.value || "").trim();
+      if (!title) {
+        showToast("标题不能为空");
+        titleInput.focus();
+        return;
+      }
+
+      entry.note.title = title;
+      entry.note.summary = (summaryArea.value || "").trim();
+      entry.note.rules = (rulesArea.value || "")
+        .split("\n")
+        .map(function (line) { return line.trim(); })
+        .filter(Boolean);
+
+      persistNotes();
+      state.editing = false;
+      state.dirty = false;
+      renderPanel(entry);
+      syncBubbleState();
+      showToast("已保存（本地）");
+    }
+
+    function cancelEdit() {
+      var entry = currentEntry();
+      state.editing = false;
+      state.dirty = false;
+      if (entry) renderPanel(entry);
+    }
+
+    function resetEdit() {
+      var entry = currentEntry();
+      if (!entry) return;
+      var pristine = pristineNotes.find(function (note) { return note.id === entry.id; });
+      if (!pristine) {
+        showToast("无默认版本可恢复");
+        return;
+      }
+      entry.note.title = pristine.title;
+      entry.note.summary = pristine.summary;
+      entry.note.rules = pristine.rules.slice();
+      persistNotes();
+      state.editing = false;
+      state.dirty = false;
+      renderPanel(entry);
+      showToast("已恢复默认内容");
+    }
+
+    function persistNotes() {
+      try {
+        global.localStorage.setItem(storageKeyFor(), JSON.stringify(notes));
+      } catch (error) {
+        console.warn("[prb] localStorage 保存失败：", error);
+      }
+    }
+
+    /* ---------- 删除 / 新增（页面内自助） ---------- */
+
+    function nextId() {
+      var max = 0;
+      notes.forEach(function (note) {
+        var m = /^REQ-(\d+)$/.exec(note.id || "");
+        if (m) max = Math.max(max, parseInt(m[1], 10));
+      });
+      return "REQ-" + String(max + 1).padStart(3, "0");
+    }
+
+    function removeIdEverywhere(id) {
+      if (Array.isArray(scopes.global)) {
+        scopes.global = scopes.global.filter(function (x) { return x !== id; });
+      }
+      ["pages", "overlays", "states"].forEach(function (group) {
+        var g = scopes[group];
+        if (!g) return;
+        Object.keys(g).forEach(function (key) {
+          if (Array.isArray(g[key])) g[key] = g[key].filter(function (x) { return x !== id; });
+        });
+      });
+      if (anchors.pages) {
+        ["pages", "overlays", "states"].forEach(function (group) {
+          var g = anchors[group];
+          if (!g) return;
+          Object.keys(g).forEach(function (key) {
+            if (g[key]) delete g[key][id];
+          });
+        });
+      } else {
+        delete anchors[id];
+      }
+    }
+
+    function deleteCurrent() {
+      var entry = currentEntry();
+      if (!entry) return;
+      if (!global.confirm("确定删除这条需求标注吗？删除后不可恢复（仍可用导出文件还原）。")) return;
+      var id = entry.id;
+      notes = notes.filter(function (n) { return n.id !== id; });
+      noteMap.delete(id);
+      pristineNotes = pristineNotes.filter(function (n) { return n.id !== id; });
+      removeIdEverywhere(id);
+      persistNotes();
+      closePanel(false);
+      update();
+      showToast("已删除需求 " + id);
+    }
+
+    function cssSelectorFor(el) {
+      if (!el || el === document || el === document.body) return "";
+      if (el.id) return "#" + el.id;
+      var best = "";
+      var node = el;
+      while (node && node.nodeType === 1) {
+        var tag = node.tagName.toLowerCase();
+        var classes = (node.className || "").toString().split(/\s+/).filter(Boolean)
+          .filter(function (c) { return !/^(prb-|vue-|react-|v-)/.test(c); });
+        var seg = tag + (classes.length ? "." + classes.join(".") : "");
+        best = best ? seg + " " + best : seg;
+        if (anchorRoot.querySelectorAll(best).length === 1) break;
+        if (node.id) { best = "#" + node.id + " " + best; break; }
+        node = node.parentElement;
+      }
+      return best;
+    }
+
+    function validateAnchor(sel) {
+      var status = document.getElementById("prb-add-anchor-status");
+      if (!status) return;
+      if (!sel) {
+        status.textContent = "未锚定：气泡将显示在页面左上角（仍可查看/编辑/导出）";
+        status.className = "prb-anchor-status warn";
+        return;
+      }
+      var count = 0;
+      try { count = anchorRoot.querySelectorAll(sel).length; } catch (_) { count = -1; }
+      if (count === 1) { status.textContent = "✓ 锚点唯一有效"; status.className = "prb-anchor-status ok"; }
+      else if (count > 1) { status.textContent = "✗ 该选择器匹配 " + count + " 个元素，请细化"; status.className = "prb-anchor-status bad"; }
+      else { status.textContent = "✗ 选择器无效或无匹配元素"; status.className = "prb-anchor-status bad"; }
+    }
+
+    function renderAddForm() {
+      panel.replaceChildren();
+      state.adding = true;
+      state.editing = false;
+      state.activeId = null;
+
+      var header = createElement("header", "prb-panel-head");
+      var headingWrap = createElement("div", "prb-panel-heading");
+      var kicker = createElement("span", "prb-panel-kicker", "ADDING · " + panelTitle);
+      var title = createElement("h2", "prb-panel-title");
+      var number = createElement("span", "prb-panel-number prb-panel-number-edit", "＋");
+      var titleText = createElement("span", "", "新增需求");
+      var close = createElement("button", "prb-panel-close", "×");
+      title.appendChild(number);
+      title.appendChild(titleText);
+      headingWrap.appendChild(kicker);
+      headingWrap.appendChild(title);
+      close.type = "button";
+      close.setAttribute("data-prb-action", "cancel-add");
+      close.setAttribute("aria-label", "关闭新增表单");
+      header.appendChild(headingWrap);
+      header.appendChild(close);
+
+      var body = createElement("div", "prb-panel-body prb-edit-body");
+
+      body.appendChild(createElement("label", "prb-field-label", "标题（必填）"));
+      var titleInput = createElement("input", "prb-field-input");
+      titleInput.id = "prb-add-title";
+      body.appendChild(titleInput);
+
+      body.appendChild(createElement("label", "prb-field-label", "摘要（一句话说明用户可见行为）"));
+      var summaryArea = createElement("textarea", "prb-field-area");
+      summaryArea.id = "prb-add-summary";
+      summaryArea.rows = 2;
+      body.appendChild(summaryArea);
+
+      body.appendChild(createElement("label", "prb-field-label", "详细规则（每行一条）"));
+      var rulesArea = createElement("textarea", "prb-field-area");
+      rulesArea.id = "prb-add-rules";
+      rulesArea.rows = 4;
+      body.appendChild(rulesArea);
+
+      body.appendChild(createElement("label", "prb-field-label", "锚点选择器（点击选锚点自动生成，也可手填）"));
+      var anchorRow = createElement("div", "prb-anchor-row");
+      var anchorInput = createElement("input", "prb-field-input");
+      anchorInput.id = "prb-add-anchor";
+      anchorInput.placeholder = "留空则不锚定（气泡显示在左上角）";
+      var pickBtn = createElement("button", "prb-btn prb-btn-line", "选锚点");
+      pickBtn.type = "button";
+      pickBtn.setAttribute("data-prb-action", "pick");
+      anchorRow.appendChild(anchorInput);
+      anchorRow.appendChild(pickBtn);
+      body.appendChild(anchorRow);
+      var anchorStatus = createElement("div", "prb-anchor-status warn", "未锚定：气泡将显示在页面左上角（仍可查看/编辑/导出）");
+      anchorStatus.id = "prb-add-anchor-status";
+      body.appendChild(anchorStatus);
+      anchorInput.addEventListener("input", function () { validateAnchor(anchorInput.value.trim()); });
+
+      body.appendChild(createElement("label", "prb-field-label", "作用域"));
+      var scopeSelect = createElement("select", "prb-field-input");
+      scopeSelect.id = "prb-add-scope";
+      var ctx = currentContext();
+      var optGlobal = createElement("option", "", "全局（所有视图都显示）");
+      optGlobal.value = "global";
+      scopeSelect.appendChild(optGlobal);
+      var optPage = createElement("option", "", "当前页（" + (ctx.page || "default") + "）");
+      optPage.value = "page";
+      scopeSelect.appendChild(optPage);
+      body.appendChild(scopeSelect);
+
+      var foot = createElement("footer", "prb-panel-foot");
+      var saveBtn = createElement("button", "prb-btn prb-btn-primary", "保存新增");
+      saveBtn.type = "button";
+      saveBtn.setAttribute("data-prb-action", "add");
+      var cancelBtn = createElement("button", "prb-btn prb-btn-line", "取消");
+      cancelBtn.type = "button";
+      cancelBtn.setAttribute("data-prb-action", "cancel-add");
+      foot.appendChild(saveBtn);
+      foot.appendChild(cancelBtn);
+
+      panel.appendChild(header);
+      panel.appendChild(body);
+      panel.appendChild(foot);
+      panel.hidden = false;
+      setTimeout(function () { titleInput.focus(); }, 0);
+    }
+
+    function saveAdd() {
+      var titleInput = document.getElementById("prb-add-title");
+      var title = (titleInput.value || "").trim();
+      if (!title) {
+        showToast("标题不能为空");
+        titleInput.focus();
+        return;
+      }
+      var summary = (document.getElementById("prb-add-summary").value || "").trim();
+      var rules = (document.getElementById("prb-add-rules").value || "")
+        .split("\n").map(function (line) { return line.trim(); }).filter(Boolean);
+      var anchorSel = (document.getElementById("prb-add-anchor").value || "").trim();
+      var scopeMode = document.getElementById("prb-add-scope").value;
+
+      var id = nextId();
+      var note = { id: id, title: title, summary: summary, rules: rules };
+      notes.push(note);
+      noteMap.set(id, note);
+
+      if (scopeMode === "page") {
+        var pg = currentContext().page;
+        scopes.pages = scopes.pages || {};
+        scopes.pages[pg] = scopes.pages[pg] || [];
+        scopes.pages[pg].push(id);
+      } else {
+        scopes.global = scopes.global || [];
+        scopes.global.push(id);
+      }
+
+      if (anchorSel) {
+        if (anchors.pages) {
+          var pg2 = currentContext().page;
+          anchors.pages[pg2] = anchors.pages[pg2] || {};
+          anchors.pages[pg2][id] = anchorSel;
+        } else {
+          anchors[id] = anchorSel;
+        }
+      }
+
+      persistNotes();
+      state.adding = false;
+      closePanel(false);
+      update();
+      showToast("已新增需求 " + id);
+    }
+
+    function cancelAdd() {
+      if (picking) exitPickMode();
+      state.adding = false;
+      closePanel(false);
+    }
+
+    function enterPickMode() {
+      if (picking) return;
+      picking = true;
+      document.body.classList.add("prb-picking");
+      pickOverlay = createElement("div", "prb-pick-overlay");
+      pickOverlay.setAttribute("data-prb-owned", "pick");
+      pickOverlay.appendChild(createElement("div", "prb-pick-tip", "点击页面中的任意元素，将其作为新标注的锚点（Esc 取消）"));
+      document.body.appendChild(pickOverlay);
+      document.addEventListener("mousemove", handlePickMove, true);
+      document.addEventListener("click", handlePickClick, true);
+    }
+
+    function exitPickMode() {
+      picking = false;
+      document.body.classList.remove("prb-picking");
+      document.removeEventListener("mousemove", handlePickMove, true);
+      document.removeEventListener("click", handlePickClick, true);
+      if (lastHover) { lastHover.classList.remove("prb-pick-hover"); lastHover = null; }
+      if (pickOverlay) { pickOverlay.remove(); pickOverlay = null; }
+    }
+
+    function handlePickMove(event) {
+      if (!picking) return;
+      var el = event.target;
+      if (lastHover && lastHover !== el) lastHover.classList.remove("prb-pick-hover");
+      if (el && el.nodeType === 1 && el !== pickOverlay && !(el.closest && el.closest("[data-prb-owned]"))) {
+        el.classList.add("prb-pick-hover");
+        lastHover = el;
+      }
+    }
+
+    function handlePickClick(event) {
+      if (!picking) return;
+      event.preventDefault();
+      event.stopPropagation();
+      var el = event.target;
+      var sel = cssSelectorFor(el);
+      exitPickMode();
+      var input = document.getElementById("prb-add-anchor");
+      if (input) {
+        input.value = sel;
+        validateAnchor(sel);
+      }
+      showToast(sel ? "已选锚点：" + sel : "无法生成选择器，请手动输入");
+    }
+
+    /* ---------- 导出写回 HTML ---------- */
+
+    function buildExportPayload() {
+      var data = {
+        password: password,
+        panelTitle: panelTitle,
+        notes: notes,
+        scopes: scopes,
+        anchors: anchors,
+        overlayMode: overlayMode
+      };
+      return JSON.stringify(data, null, 2).replace(/<\/script>/gi, "<\\/script>");
+    }
+
+    function serializeCleanDom() {
+      /* 关键：先克隆再剥离，绝不改动真实 DOM。
+       * 动态挂载的气泡层/浮层/密码弹窗/toast 若被烤进文件，重开后 mount 会再挂一份 → 双重叠加。 */
+      var clone = document.documentElement.cloneNode(true);
+      clone.querySelectorAll("[data-prb-owned]").forEach(function (node) { node.remove(); });
+      var cloneRoot = clone.querySelector(".prb-prototype");
+      if (cloneRoot) cloneRoot.classList.remove("prb-prototype");
+      return "<!doctype html>\n" + clone.outerHTML;
+    }
+
+    async function exportToFile() {
+      if (state.editing) {
+        showToast("请先保存或取消当前编辑");
+        return;
+      }
+      var payload = buildExportPayload();
+      var base = (location.pathname.split("/").pop() || "page").replace(/\.html?$/i, "") || "page";
+      var d = new Date(), p = function (n) { return String(n).padStart(2, "0"); };
+      var ts = d.getFullYear() + p(d.getMonth() + 1) + p(d.getDate()) + "-" + p(d.getHours()) + p(d.getMinutes()) + p(d.getSeconds());
+      var fname = base + "-" + ts + ".html";
+      /* 分隔符用拆串拼接，确保运行时源码中不存在连续字面量数据块标记
+       * —— 否则导出序列化页面时这些字面量会干扰正则，使其误匹配代码内的占位串而非真实数据块。 */
+      var PRB_OPEN = "/*PRB" + "*/";
+      var PRB_CLOSE = "/*END" + "*/";
+      function prbEsc(s) { return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"); }
+      /* 必须紧跟 var PRB_DATA = ，避免误匹配页面注释/文本里出现的开闭标记字样
+       * （例如本文件的集成说明注释、宿主原型里的示例代码注释都会写这两个标记，若不限定会替换错位置）。 */
+      var RE = new RegExp(prbEsc(PRB_OPEN) + "\\s*(?:var|let|const)\\s+PRB_DATA\\s*=" + "[\\s\\S]*?" + prbEsc(PRB_CLOSE));
+
+      /* 1) 另存为（须在用户手势有效期内；file:// 下该 API 不可靠，直接跳过走下载） */
+      var isFile = location.protocol === "file:";
+      var handle = null;
+      if (!isFile && global.showSaveFilePicker) {
+        try {
+          handle = await global.showSaveFilePicker({
+            suggestedName: fname,
+            types: [{ description: "HTML 文件", accept: { "text/html": [".html"] } }]
+          });
+        } catch (err) {
+          if (err && err.name === "AbortError") return;
+          handle = null;
+        }
+      }
+
+      /* 2) 获取完整源码：优先 fetch 原始 HTML；失败用剥离动态节点后的克隆 DOM 兜底。
+       *    验证标记存在后才允许 createWritable（防止 0 字节残文件）。 */
+      var src = "";
+      var fetchErr = null;
+      try {
+        var res = await fetch(location.href, { cache: "no-store" });
+        var txt = await res.text();
+        if (txt && RE.test(txt)) src = txt;
+        else throw new Error("fetch 源码为空或缺少需求数据标记");
+      } catch (error) {
+        fetchErr = error;
+        try {
+          var dom = serializeCleanDom();
+          if (RE.test(dom)) src = dom;
+          else throw new Error("DOM 序列化也缺少需求数据标记");
+        } catch (error2) {
+          fetchErr = fetchErr || error2;
+          src = "";
+        }
+      }
+      if (src) {
+        src = src.replace(RE, PRB_OPEN + "\nvar PRB_DATA = " + payload + ";\n" + PRB_CLOSE);
+        src = src.replace(/(<div[^>]*class="[^"]*prb-toast[^"]*"[^>]*>)[\s\S]*?(<\/div>)/, "$1$2");
+      }
+
+      /* 3) 写入：handle 优先；任何失败都降级下载并清理 0 字节残文件 */
+      if (handle && src) {
+        try {
+          var w = await handle.createWritable();
+          await w.write(src);
+          await w.close();
+          showToast("已保存：" + handle.name);
+          return;
+        } catch (writeErr) {
+          try { await handle.remove(); } catch (_) {}
+        }
+      }
+
+      /* 4) 降级：a.download 下载完整 HTML */
+      try {
+        if (!src) throw fetchErr || new Error("no source");
+        var blob = new Blob([src], { type: "text/html;charset=utf-8" });
+        var a = document.createElement("a");
+        a.href = URL.createObjectURL(blob);
+        a.download = fname;
+        a.click();
+        setTimeout(function () { URL.revokeObjectURL(a.href); }, 4000);
+        showToast("已导出：" + fname);
+      } catch (error) {
+        try { await navigator.clipboard.writeText(payload); } catch (_) {}
+        showToast("导出失败，需求数据已复制到剪贴板");
+      }
+    }
+
+    /* ---------- 打开 / 关闭 ---------- */
+
+    function closePanel(restoreFocus) {
+      var triggerId = state.lastTriggerId;
+      state.activeId = null;
+      state.editing = false;
+      state.dirty = false;
+      state.adding = false;
+      panel.hidden = true;
+      panel.replaceChildren();
+      syncBubbleState();
+      positionBubbles();
+
+      if (restoreFocus && triggerId && state.bubbles.has(triggerId)) {
+        state.bubbles.get(triggerId).focus();
+      }
+    }
+
+    function requestClose(restoreFocus) {
+      if (state.editing && state.dirty && !global.confirm("正在编辑，确定放弃修改并关闭？")) return;
+      closePanel(restoreFocus);
+    }
+
+    function openPanel(id) {
+      if (state.editing) {
+        showToast("请先保存或取消当前编辑");
+        return;
+      }
+      if (state.adding) {
+        showToast("请先完成或取消新增");
+        return;
+      }
+      var entry = state.entries.find(function (item) { return item.id === id; });
+      if (!entry) return;
+
+      if (state.activeId === id) {
+        requestClose(false);
+        return;
+      }
+
+      state.activeId = id;
+      state.lastTriggerId = id;
+      renderPanel(entry);
+      syncBubbleState();
+      requestAnimationFrame(positionBubbles);
+    }
+
+    /* ---------- 更新与事件 ---------- */
+
+    function update() {
+      var context = currentContext();
+      var nextKey = contextKey(context);
+      var changedContext = state.contextKey !== null && state.contextKey !== nextKey;
+      state.contextKey = nextKey;
+      state.entries = resolveEntries(context);
+
+      if (changedContext || (state.activeId && !state.entries.some(function (entry) {
+        return entry.id === state.activeId;
+      }))) {
+        state.activeId = null;
+        state.editing = false;
+        state.dirty = false;
+        panel.hidden = true;
+        panel.replaceChildren();
+      }
+
+      renderBubbles();
+      positionBubbles();
+    }
+
+    function scheduleUpdate() {
+      if (state.frame != null) return;
+      state.frame = requestAnimationFrame(function () {
+        state.frame = null;
+        update();
+      });
+    }
+
+    function handleLayerClick(event) {
+      var bubble = event.target.closest(".prb-bubble");
+      if (!bubble || !layer.contains(bubble)) return;
+      openPanel(bubble.getAttribute("data-prb-id"));
+    }
+
+    function handlePanelClick(event) {
+      var action = event.target.closest("[data-prb-action]");
+      if (!action) return;
+      var name = action.getAttribute("data-prb-action");
+      if (name === "close") requestClose(true);
+      else if (name === "edit") openPasswordModal();
+      else if (name === "save") saveEdit();
+      else if (name === "cancel") cancelEdit();
+      else if (name === "reset") resetEdit();
+      else if (name === "delete") deleteCurrent();
+      else if (name === "add") saveAdd();
+      else if (name === "cancel-add") cancelAdd();
+      else if (name === "pick") enterPickMode();
+    }
+
+    function handleKeydown(event) {
+      if (event.key === "Escape") {
+        if (picking) { exitPickMode(); return; }
+        if (!pwmask.hidden) { closePasswordModal(); return; }
+        if (state.editing) return; /* 编辑中不响应 Esc，防止误关丢内容 */
+        if (state.adding) { cancelAdd(); return; }
+        if (state.activeId) requestClose(true);
+      }
+      if (event.key === "Enter" && !pwmask.hidden && document.activeElement === pwinput) {
+        confirmPassword();
+      }
+    }
+
+    function handleViewportChange() {
+      requestAnimationFrame(positionBubbles);
+    }
+
+    var observer = null;
+    if (options.observe !== false && global.MutationObserver) {
+      observer = new MutationObserver(scheduleUpdate);
+      observer.observe(root, { childList: true, subtree: true });
+    }
+
+    var toastTimer = null;
+    function showToast(message) {
+      toast.textContent = message;
+      toast.classList.add("show");
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(function () {
+        toast.classList.remove("show");
+        toast.textContent = "";
+      }, 1800);
+    }
+
+    layer.addEventListener("click", handleLayerClick);
+    panel.addEventListener("click", handlePanelClick);
+    fab.addEventListener("click", exportToFile);
+    fabAdd.addEventListener("click", renderAddForm);
+    pwok.addEventListener("click", confirmPassword);
+    pwcancel.addEventListener("click", closePasswordModal);
+    pwmask.addEventListener("click", function (event) {
+      if (event.target === pwmask) closePasswordModal();
+    });
+    document.addEventListener("keydown", handleKeydown);
+    document.addEventListener("scroll", handleViewportChange, true);
+    window.addEventListener("resize", handleViewportChange);
+    update();
+
+    return {
+      update: update,
+      open: openPanel,
+      close: function () { requestClose(false); },
+      showToast: showToast,
+      destroy: function () {
+        if (observer) observer.disconnect();
+        if (state.frame != null) cancelAnimationFrame(state.frame);
+        if (picking) exitPickMode();
+        layer.removeEventListener("click", handleLayerClick);
+        panel.removeEventListener("click", handlePanelClick);
+        fab.removeEventListener("click", exportToFile);
+        fabAdd.removeEventListener("click", renderAddForm);
+        pwok.removeEventListener("click", confirmPassword);
+        pwcancel.removeEventListener("click", closePasswordModal);
+        document.removeEventListener("keydown", handleKeydown);
+        document.removeEventListener("scroll", handleViewportChange, true);
+        window.removeEventListener("resize", handleViewportChange);
+        layer.remove();
+        panel.remove();
+        pwmask.remove();
+        toast.remove();
+        fab.remove();
+        fabAdd.remove();
+        root.classList.remove("prb-prototype");
+      }
+    };
+  }
+
+  global.ProtoReqBubbles = { mount: mount };
+})(window);
+
+</script>
+
+<script>
+/* ===== 宿主接入代码 ===== */
+(function () {
+  "use strict";
+
+  /* 导出烤盘保护：无论导出时弹层是否打开，加载后强制回到初始关闭态 */
+  var overlay = document.getElementById("confirmOverlay");
+  overlay.hidden = true;
+
+  var demoState = { overlay: "" };
+
+  var prb = ProtoReqBubbles.mount({
+    root: "#prb-app",
+    getContext: function () {
+      return { page: "detail", overlay: demoState.overlay, states: [] };
+    }
+  });
+
+  document.getElementById("buyBtn").addEventListener("click", function () {
+    demoState.overlay = "confirm";
+    overlay.hidden = false;
+    prb.update();
+  });
+  overlay.addEventListener("click", function (event) {
+    if (event.target !== overlay) return;
+    demoState.overlay = "";
+    overlay.hidden = true;
+    prb.update();
+  });
+  document.getElementById("confirmSubmit").addEventListener("click", function () {
+    demoState.overlay = "";
+    overlay.hidden = true;
+    prb.update();
+  });
+})();
+</script>
+</body>
+</html>
