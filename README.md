@@ -1,6 +1,6 @@
-# proto-req-bubbles
+# proto-req-bubbles v2.0.0
 
-> 原型需求气泡（可编辑版） · **v2.0.0**
+> 原型需求气泡（可编辑版） · **当前版本 v2.0.0（稳定版）**
 
 ![version](https://img.shields.io/badge/version-2.0.0-orange) ![license](https://img.shields.io/badge/license-MIT-blue)
 
